@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { cdHint, FUNCTION_HINT, SETUP_HINT, USE_WTP_HINT } from "../../src/cli/move.js";
+import { cdHint, FUNCTION_HINT, reloadHint, SETUP_HINT, USE_WTP_HINT } from "../../src/cli/move.js";
 import type { FsDeps } from "../../src/platform/launchers.js";
 import { MARKER, profileLine } from "../../src/platform/shell-init.js";
 
@@ -39,6 +39,23 @@ describe("cdHint", () => {
         const f = fs({ "C:\\bin\\wtp.cmd": "rem wtp-launcher 3" });
         expect(await cdHint({ platform: "win32", env: { PATH: "C:\\bin", WTP_VIA: "sh" }, home: emptyHome() }, f)).toBe(FUNCTION_HINT);
         expect(FUNCTION_HINT).toContain("worktree-pool setup");
+    });
+
+    it("asks for a reload when the sh launcher ran and the profile has the wtp function", async () => {
+        const env = { PATH: "/usr/bin", SHELL: "/bin/bash", WTP_VIA: "sh" };
+        const home = homeWithBashrc();
+        const hint = await cdHint({ platform: "linux", env, home }, fs({}));
+        expect(hint).toBe(reloadHint(path.join(home, ".bashrc")));
+        expect(hint).toContain("type wtp");
+        expect(hint).not.toContain("worktree-pool setup");
+    });
+
+    // Tester report: setup added the function, and the same macOS zsh session still ran the sh launcher.
+    it("asks for a reload in a macOS zsh session that has not loaded .zshrc", async () => {
+        const home = emptyHome();
+        writeFileSync(path.join(home, ".zshrc"), `${MARKER}\n${profileLine("zsh")}\n`);
+        const env = { PATH: "/usr/bin", SHELL: "/bin/zsh", WTP_VIA: "sh" };
+        expect(await cdHint({ platform: "darwin", env, home }, fs({}))).toBe(reloadHint(path.join(home, ".zshrc")));
     });
 
     it("says to use wtp off Windows when the profile has the wtp function", async () => {

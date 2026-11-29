@@ -24,7 +24,7 @@ Requirements: Node 22.12 or later, git 2.31 or later.
 `worktree-pool setup` gives you the `wtp` command, which moves the shell you type it in. Setup asks before each change. `worktree-pool setup --remove` undoes them.
 
 * **cmd and PowerShell:** `wtp` works right after setup. Windows PowerShell 5.1 also needs scripts allowed: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-* **bash, zsh, fish, Git Bash:** setup adds a `wtp` function to your shell profile. Open a new shell to use it.
+* **bash, zsh, fish, Git Bash:** setup adds a `wtp` function to your shell profile. Open a new shell to use it. `type wtp` then says that `wtp` is a function.
 
 Without setup, wtp still copies the slot path to the clipboard, and you paste it.
 
@@ -48,6 +48,18 @@ my-repo-wt-pool/
 ```
 
 wtp works from the clone, from the pool folder, and from any slot.
+
+## Sandboxes and CI
+
+Without a terminal, pass `--yes` to the commands that ask a question:
+
+```bash
+worktree-pool setup --yes
+wtp free 1 --yes     # discards the slot's uncommitted changes
+wtp delete 1 --yes   # discards the changes and removes the slot folder
+```
+
+A script does not load your shell profile, so `wtp` there does not change the folder. Use `wtp path <index|branch>` to get a slot's path. If setup did not write the `wtp` command, use `worktree-pool` in its place.
 
 ## Commands
 

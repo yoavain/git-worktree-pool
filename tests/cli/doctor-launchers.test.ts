@@ -84,6 +84,17 @@ describe("doctor wtp check (POSIX)", () => {
         expect(t.err()).toBe("");
     });
 
+    it("asks for a reload when it ran through the sh launcher and the profile has the function", async () => {
+        writeFileSync(path.join(home, ".bashrc"), `${MARKER}\n${profileLine("bash")}\n`);
+        const t = io();
+        t.io.env.WTP_VIA = "sh";
+        expect(await doctorCommand(args, t.io, deps({ "/usr/bin/wtp": "# wtp-launcher 3" }))).toBe(0);
+        expect(t.err()).toContain("has not loaded the wtp function");
+        expect(t.out()).toContain("wtp -> /usr/bin/wtp");
+        expect(t.out()).not.toContain("wtp -> the wtp function");
+        expect(t.err()).not.toContain("worktree-pool setup");
+    });
+
     it("names the sh launcher, and says it can't change the folder", async () => {
         const t = io();
         expect(await doctorCommand(args, t.io, deps({ "/usr/bin/wtp": "# wtp-launcher 3" }))).toBe(0);
