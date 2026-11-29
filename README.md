@@ -1,5 +1,7 @@
 # git-worktree-pool
 
+[![codecov](https://codecov.io/gh/yoavain/git-worktree-pool/branch/main/graph/badge.svg)](https://codecov.io/gh/yoavain/git-worktree-pool)
+
 Work on several branches at once, without a fresh `npm install` for each one.
 
 ## Why
