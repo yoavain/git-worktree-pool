@@ -35,7 +35,7 @@ export async function moveShellTo(dir: string, io: Io, opts: { copy: boolean; cd
     if (!opts.cd) return;
     if (await handoffCwd(dir, io.env)) return;
     if (!opts.copy) io.stderr.write(`go to: ${dir}\n`);
-    io.stderr.write(await cdHint(io));
+    if (!io.quietCdHint) io.stderr.write(await cdHint(io));
 }
 
 // After free or delete: leave the slot when the shell is in it, then print the table from where the shell ends up.
