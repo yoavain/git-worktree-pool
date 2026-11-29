@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
+import { resetSetupPrompt } from "../../core/config.js";
 import {
     chooseFolder, isCurrentLauncher, isMarked, launcherNames, launcherSourceDir, listMarkedLaunchers, realFs,
     scanWtp, writeLaunchers, type Conflict, type FsDeps
@@ -19,6 +20,8 @@ export interface SetupDeps {
   parents(): Promise<ProcInfo[]>;
   ps51Policy(): Promise<string | null>;
   adminCopy(files: string[], dir: string): Promise<boolean>;
+  // Setup and removal both clear a saved no to the first-run offer.
+  resetPrompt(cwd: string): Promise<void>;
 }
 
 export function defaultSetupDeps(): SetupDeps {
@@ -27,7 +30,8 @@ export function defaultSetupDeps(): SetupDeps {
         srcDir: launcherSourceDir(),
         parents: () => parentChain(process.ppid, { platform: process.platform }),
         ps51Policy: () => readPs51Policy(),
-        adminCopy: (files, dir) => adminCopy(files, dir)
+        adminCopy: (files, dir) => adminCopy(files, dir),
+        resetPrompt: resetSetupPrompt
     };
 }
 
@@ -108,7 +112,10 @@ async function setupLaunchers(io: Io, deps: SetupDeps, ask: Ask): Promise<StepRe
     return "ok";
 }
 
-async function install(io: Io, deps: SetupDeps, ask: Ask): Promise<number> {
+// True when the caller prints its own next step, so setup leaves out its reload line.
+type Covered = () => Promise<boolean>;
+
+async function install(io: Io, deps: SetupDeps, ask: Ask, covered?: Covered): Promise<number> {
     const launchers = await setupLaunchers(io, deps, ask);
     if (launchers === "conflict") return 1;
     let ok = launchers === "ok";
@@ -139,7 +146,9 @@ async function install(io: Io, deps: SetupDeps, ask: Ask): Promise<number> {
             ok = false;
         }
     }
-    if (profileChanged) io.stderr.write("Open a new terminal, or reload your profile, to use the wtp function.\n");
+    if (profileChanged && !(await covered?.())) {
+        io.stderr.write("Open a new terminal, or reload your profile, to use the wtp function.\n");
+    }
     if (io.platform === "win32" && (await deps.ps51Policy()) === "Restricted") io.stderr.write(PS51_NOTE);
     return ok ? 0 : 1;
 }
@@ -176,9 +185,10 @@ async function removeAll(io: Io, deps: SetupDeps, ask: Ask): Promise<number> {
     return ok ? 0 : 1;
 }
 
-export async function setupCommand(args: Args, io: Io, deps: SetupDeps = defaultSetupDeps()): Promise<number> {
+export async function setupCommand(args: Args, io: Io, deps: SetupDeps = defaultSetupDeps(), covered?: Covered): Promise<number> {
     // The user ran setup to get these files, so Enter means yes. Removal keeps the safe default, no.
     const defaultYes = !args.values.remove;
     const ask: Ask = (q) => (args.values.yes ? Promise.resolve(true) : io.confirm(q, { defaultYes }));
-    return args.values.remove ? removeAll(io, deps, ask) : install(io, deps, ask);
+    await deps.resetPrompt(io.cwd);
+    return args.values.remove ? removeAll(io, deps, ask) : install(io, deps, ask, covered);
 }

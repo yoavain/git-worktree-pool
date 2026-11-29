@@ -14,10 +14,14 @@ It is worst on Windows. Antivirus and other IT security tools there often check 
 
 ## Install
 
+Run both lines. Step 1 of 2 installs the package. Step 2 of 2 creates the `wtp` command.
+
 ```bash
 npm install -g git-worktree-pool
 worktree-pool setup
 ```
+
+If you skip step 2, `worktree-pool`, `worktree-pool list`, `worktree-pool assign` and `worktree-pool switch` offer to run it when you use them in a terminal. Answer `n` and it stops asking, until you run `worktree-pool setup` or `git config --global --unset wtp.setupPrompt`.
 
 Requirements: Node 22.12 or later, git 2.31 or later.
 
@@ -26,7 +30,7 @@ Requirements: Node 22.12 or later, git 2.31 or later.
 * **cmd and PowerShell:** `wtp` works right after setup. Windows PowerShell 5.1 also needs scripts allowed: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 * **bash, zsh, fish, Git Bash:** setup adds a `wtp` function to your shell profile. Open a new shell to use it. `type wtp` then says that `wtp` is a function.
 
-Without setup, wtp still copies the slot path to the clipboard, and you paste it.
+Without setup, `worktree-pool` still copies the slot path to the clipboard, and you paste it.
 
 ## Quick start
 

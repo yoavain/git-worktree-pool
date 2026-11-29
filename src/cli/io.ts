@@ -14,6 +14,8 @@ export interface Io {
   stdinIsTTY: boolean;
   confirm(question: string, opts?: AskOptions): Promise<boolean>;
   copy(text: string): Promise<CopyResult>;
+  // Set after the first-run setup: its "Next:" line replaces the hints about the shell not moving.
+  quietCdHint?: boolean;
 }
 
 export interface AskOptions {
@@ -27,29 +29,40 @@ export interface AskStreams {
     terminal?: boolean;
 }
 
-// Ctrl+C and a closed input both mean no. Without the SIGINT listener, readline only pauses the
-// input, the question never answers, and node exits with "unsettled top-level await".
-export function askYesNo(question: string, streams: AskStreams, opts: AskOptions = {}): Promise<boolean> {
+// "cancel" is Ctrl+C or a closed input. "other" is any input that is neither a yes nor a no.
+export type Answer = "yes" | "no" | "other" | "cancel";
+
+function readAnswer(answer: string, defaultYes: boolean): Answer {
+    const a = answer.trim();
+    if (/^y(es)?$/i.test(a) || (a === "" && defaultYes)) return "yes";
+    return /^no?$/i.test(a) ? "no" : "other";
+}
+
+// Without the SIGINT listener, readline only pauses the input, the question never answers, and node
+// exits with "unsettled top-level await".
+export function askAnswer(question: string, streams: AskStreams, opts: AskOptions = {}): Promise<Answer> {
     const rl = createInterface({ input: streams.input, output: streams.output, terminal: streams.terminal });
-    return new Promise<boolean>((resolve) => {
+    return new Promise<Answer>((resolve) => {
         let done = false;
-        const finish = (yes: boolean) => {
+        const finish = (answer: Answer) => {
             if (done) return;
             done = true;
             rl.close();
-            resolve(yes);
+            resolve(answer);
         };
         rl.on("SIGINT", () => {
             streams.output.write("\n");
-            finish(false);
+            finish("cancel");
         });
-        rl.on("close", () => finish(false));
+        rl.on("close", () => finish("cancel"));
         const hint = opts.defaultYes ? "[Y/n]" : "[y/N]";
-        rl.question(`${question} ${hint} `, (answer) => {
-            const a = answer.trim();
-            finish(a === "" ? Boolean(opts.defaultYes) : /^y(es)?$/i.test(a));
-        });
+        rl.question(`${question} ${hint} `, (answer) => finish(readAnswer(answer, Boolean(opts.defaultYes))));
     });
+}
+
+// Only a yes is a yes: Ctrl+C and a closed input mean no.
+export async function askYesNo(question: string, streams: AskStreams, opts: AskOptions = {}): Promise<boolean> {
+    return (await askAnswer(question, streams, opts)) === "yes";
 }
 
 export function defaultIo(): Io {

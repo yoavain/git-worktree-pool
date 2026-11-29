@@ -25,6 +25,8 @@ function deps(over: Partial<SetupDeps> = {}): SetupDeps {
         parents: async () => [],
         ps51Policy: async () => null,
         adminCopy: async () => false,
+        // The real one writes the global git config of whoever runs the tests.
+        resetPrompt: async () => {},
         ...over
     };
 }
@@ -187,6 +189,27 @@ describe("setup", () => {
         for (const n of names) expect(existsSync(path.join(bin, n))).toBe(false);
         expect(existsSync(foreign)).toBe(true);
         expect(await readFile(path.join(home, ".bashrc"), "utf8")).not.toContain(MARKER);
+    });
+
+    it("clears a saved no on setup and on --remove", async () => {
+        let resets = 0;
+        const counting = deps({ resetPrompt: async () => {
+            resets += 1;
+        } });
+        await setupCommand(args({ yes: true }), io().io, counting);
+        await setupCommand(args({ yes: true, remove: true }), io().io, counting);
+        expect(resets).toBe(2);
+    });
+
+    it("leaves out the reload line when the caller covers the next step", async () => {
+        const env = win ? { MSYSTEM: "MINGW64" } : {};
+        const plain = io([], { env });
+        await setupCommand(args({ yes: true }), plain.io, deps());
+        expect(plain.err()).toContain("Open a new terminal");
+        await setupCommand(args({ yes: true, remove: true }), io([], { env }).io, deps());
+        const covered = io([], { env });
+        await setupCommand(args({ yes: true }), covered.io, deps(), async () => true);
+        expect(covered.err()).not.toContain("Open a new terminal");
     });
 
     it("says so when there is nothing to remove", async () => {

@@ -13,6 +13,7 @@ import { setupCommand } from "./commands/setup.js";
 import { switchCommand } from "./commands/switch.js";
 import { canRunTui, tuiCommand } from "./commands/tui.js";
 import { explainGitError } from "./explain.js";
+import { CANCEL_EXIT, defaultFirstRunDeps, offerSetup, type FirstRunDeps } from "./first-run.js";
 import type { Io } from "./io.js";
 
 export interface Args {
@@ -71,7 +72,8 @@ export async function defaultCommand(args: Args, io: Io): Promise<number> {
     return canRunTui(io) ? tuiCommand(io, "list") : listCommand(args, io);
 }
 
-export async function main(argv: string[], io: Io): Promise<number> {
+export async function main(argv: string[], io: Io, firstRun: FirstRunDeps = defaultFirstRunDeps()): Promise<number> {
+    let nextStep: string | null = null;
     try {
         const args = parse(argv);
         if (args.values.version) {
@@ -79,10 +81,14 @@ export async function main(argv: string[], io: Io): Promise<number> {
             return 0;
         }
         if (args.values.help) return await helpCommand(args, io);
-        if (!args.command) return await defaultCommand(args, io);
+        const first = await offerSetup(args, io, firstRun);
+        if (first.stop) return CANCEL_EXIT;
+        nextStep = first.nextStep;
+        const runIo = nextStep ? { ...io, quietCdHint: true } : io;
+        if (!args.command) return await defaultCommand(args, runIo);
         const command = COMMANDS[args.command];
         if (!command) throw new UserError(`Unknown command "${args.command}". Run wtp help.`);
-        return await command(args, io);
+        return await command(args, runIo);
     }
     catch (e) {
         const err = e instanceof GitError ? explainGitError(e) : e;
@@ -91,5 +97,8 @@ export async function main(argv: string[], io: Io): Promise<number> {
             return err.exitCode;
         }
         throw err;
+    }
+    finally {
+        if (nextStep) io.stderr.write(nextStep);
     }
 }
