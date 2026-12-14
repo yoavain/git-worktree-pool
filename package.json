@@ -9,6 +9,7 @@
   "scripts": {
     "prebuild": "rimraf dist",
     "build": "tsc -p tsconfig.build.json",
+    "build:no-test:ci": "npm run build && npm pkg delete devDependencies && npm prune && npm shrinkwrap && npm pack",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
@@ -39,7 +40,8 @@
   },
   "files": [
     "dist",
-    "launchers"
+    "launchers",
+    "npm-shrinkwrap.json"
   ],
   "bugs": {
     "url": "https://github.com/yoavain/git-worktree-pool/issues"

@@ -31,5 +31,6 @@ dist/
 coverage/
 .eslint-cache/
 *.tgz
+/npm-shrinkwrap.json
 .superpowers/
 .scratch/

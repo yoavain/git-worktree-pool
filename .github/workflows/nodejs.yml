@@ -108,9 +108,7 @@ jobs:
           CI: true
 
       - name: Build
-        run: |
-          npm run build
-          npm pack
+        run: npm run build:no-test:ci
         env:
           CI: true
 
