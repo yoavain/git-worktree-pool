@@ -16,12 +16,19 @@ jobs:
   build:
     # Unlike fix-lockfile-integrity, the build runs on all three OSes: the wtp launchers and the
     # shell tests are platform-specific, and Windows is the main target (cmd).
+    # Every Node version runs on Ubuntu, which has the cheapest setup. Windows and macOS run
+    # only Node 24, the version of the publish job.
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ 'ubuntu-latest', 'windows-latest', 'macos-latest' ]
+        os: [ 'ubuntu-latest' ]
         node-version: [ '22', '24', '26' ]
+        include:
+          - os: windows-latest
+            node-version: '24'
+          - os: macos-latest
+            node-version: '24'
 
     steps:
       - name: Checkout
